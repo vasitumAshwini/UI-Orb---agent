@@ -1,0 +1,557 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>AI Orb — Frontend-only Audio Demo</title>
+    <style>
+        :root {
+            --bg: #0f172a;
+            --orb1: #22d3ee;
+            --orb2: #e6eef8;
+            --glass: rgba(255, 255, 255, 0.06);
+            --glass-tint: rgba(255, 255, 255, 0.04);
+        }
+
+        html,
+        body {
+            height: 100%;
+            margin: 0;
+            background: linear-gradient(180deg, #071029, #07112a 60%);
+            font-family: system-ui, -apple-system, Roboto, "Segoe UI", "Helvetica Neue", Arial;
+        }
+
+        .wrap {
+            min-height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 28px;
+            box-sizing: border-box;
+            color: #e6eef8
+        }
+
+        .card {
+            width: 920px;
+            max-width: 100%;
+            background: linear-gradient(180deg, rgba(255, 255, 255, 0.02), rgba(255, 255, 255, 0.01));
+            border-radius: 14px;
+            padding: 22px;
+            box-shadow: 0 6px 30px rgba(2, 6, 23, 0.6)
+        }
+
+        .row {
+            display: flex;
+            gap: 18px;
+            align-items: flex-start
+        }
+
+        .left {
+            width: 320px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 16px
+        }
+
+        .orb-wrap {
+            width: 240px;
+            height: 240px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative
+        }
+
+        .orb {
+            width: 160px;
+            height: 160px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 30% 30%, var(--orb1), var(--orb2) 55%, rgba(249, 249, 250, 0.7) 90%);
+            box-shadow: 0 8px 20px rgba(99, 102, 241, 0.25);
+            display: block;
+            transform: translate3d(0, 0, 0);
+            transition: box-shadow 160ms linear, transform 120ms linear;
+            position: relative;
+            will-change: transform, box-shadow;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .orb::after {
+            content: "";
+            position: absolute;
+            width: 62%;
+            height: 62%;
+            border-radius: 50%;
+            background: var(--glass);
+            backdrop-filter: blur(4px);
+        }
+
+        @keyframes idle-breathe {
+            0% {
+                transform: scale(0.96);
+            }
+
+            50% {
+                transform: scale(1.04);
+            }
+
+            100% {
+                transform: scale(0.96);
+            }
+        }
+
+        .orb-breathe {
+            animation: idle-breathe 3s ease-in-out infinite;
+        }
+
+        .controls {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            width: 100%
+        }
+
+        .btn {
+            padding: 10px 14px;
+            border-radius: 8px;
+            border: 0;
+            cursor: pointer;
+            font-weight: 600
+        }
+
+        .btn-primary {
+            background: linear-gradient(90deg, var(--orb1), var(--orb2));
+            color: white
+        }
+
+        .btn-muted {
+            background: rgba(255, 255, 255, 0.04);
+            color: #dfe8ff
+        }
+
+        .small {
+            font-size: 13px;
+            color: #cbdaf7
+        }
+
+        .meter {
+            height: 10px;
+            background: rgba(255, 255, 255, 0.06);
+            border-radius: 999px;
+            overflow: hidden
+        }
+
+        .meter-fill {
+            height: 100%;
+            width: 5%;
+            background: linear-gradient(90deg, var(--orb1), var(--orb2));
+            transition: width 110ms linear
+        }
+
+        .hint {
+            font-size: 13px;
+            color: #b6c9ff;
+            margin-top: 8px
+        }
+
+        .file-input {
+            display: none
+        }
+
+        .topbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px
+        }
+
+        .title {
+            font-size: 18px;
+            font-weight: 700
+        }
+
+        .subtitle {
+            font-size: 13px;
+            color: #c9dbff
+        }
+
+        .right {
+            flex: 1
+        }
+
+        .panel {
+            background: rgba(255, 255, 255, 0.015);
+            padding: 12px;
+            border-radius: 10px
+        }
+
+        .controls-row {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap
+        }
+
+        .note {
+            font-size: 12px;
+            color: #9fb6ff;
+            margin-top: 8px
+        }
+
+
+
+        @keyframes ring-pulse {
+            0% {
+                transform: scale(0.95);
+                opacity: 0.12;
+            }
+
+            50% {
+                transform: scale(1.12);
+                opacity: 0.28;
+            }
+
+            100% {
+                transform: scale(0.95);
+                opacity: 0.12;
+            }
+        }
+
+        .orb-ring {
+            position: absolute;
+            width: calc(var(--orb-size) + 40px);
+            height: calc(var(--orb-size) + 40px);
+            border-radius: 50%;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            border: 1px solid rgba(124, 58, 237, 0.18);
+            pointer-events: none;
+            animation: ring-pulse 2.8s ease-in-out infinite;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="wrap">
+        <div class="card" role="region" aria-label="AI Orb audio demo">
+            <div class="topbar">
+                <div>
+                    <div class="title">AI Orb — Frontend Audio Visualizer</div>
+                    <div class="subtitle">No backend required — microphone, screen audio, or file input</div>
+                </div>
+                <div class="small">Standalone demo</div>
+            </div>
+
+            <div class="row">
+                <div class="left">
+                    <div class="orb-wrap">
+                        <div id="orb" class="orb orb-breathe" aria-hidden="false" role="img"
+                            aria-label="Audio reactive orb">
+                        </div>
+                        <div class="orb-ring" aria-hidden="true"></div>
+                    </div>
+
+                    <div style="width:220px;text-align:center">
+                        <div id="state" class="small">State: <strong id="stateType">idle</strong></div>
+                        <div id="hint" class="hint">Idle — enable mic, share tab, or load a file</div>
+                    </div>
+                </div>
+
+                <div class="right">
+                    <div class="panel">
+                        <div class="controls">
+                            <div class="controls-row">
+                                <button id="micBtn" class="btn btn-primary">Enable Microphone</button>
+                                <button id="shareBtn" class="btn btn-muted">Share tab / screen (system audio)</button>
+                                <label class="btn btn-muted"
+                                    style="display:inline-flex;align-items:center;gap:8px;cursor:pointer">
+                                    <input id="fileInput" class="file-input" type="file" accept="audio/*,video/*">
+                                    Load audio/video file
+                                </label>
+                                <button id="stopBtn" class="btn btn-muted">Stop</button>
+                            </div>
+
+                            <div style="margin-top:10px">
+                                <div class="small" style="margin-bottom:6px">Live level</div>
+                                <div class="meter">
+                                    <div id="meterFill" class="meter-fill"></div>
+                                </div>
+                                <div class="note">Note: If playback is blocked by the browser, click anywhere on the
+                                    page to allow audio (user gesture).</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="margin-top:12px" class="small">
+                        <strong>How it works</strong>
+                        <ul>
+                            <li>Web Audio API computes a smoothed RMS level from waveform data.</li>
+                            <li>Level controls orb scale, glow and position.</li>
+                            <li>Permission denied or unsupported → orb breathes idle with message.</li>
+                        </ul>
+                        <div class="small" style="margin-top:8px;color:#93b3ff">Reminder: getUserMedia / getDisplayMedia
+                            require HTTPS (or localhost).</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /*
+          Frontend-only AI Orb code
+          - Works in any modern browser (HTTPS / localhost required for getUserMedia/getDisplayMedia).
+          - Graceful fallbacks if mic denied or API unsupported.
+        */
+
+        // ---- Pure helper (testable) ----
+        function computeRMSLevel(byteArray) {
+            if (!byteArray || !byteArray.length) return 0;
+            let sum = 0;
+            for (let i = 0; i < byteArray.length; i++) {
+                const v = (byteArray[i] - 128) / 128; // -1..1
+                sum += v * v;
+            }
+            const rms = Math.sqrt(sum / byteArray.length);
+            // scale to visible 0..1 range
+            return Math.min(1, rms * 2.5);
+        }
+
+        // quick inline assertions (won't crash, just log if failing)
+        (function runBasicTests() {
+            const silence = new Uint8Array(8).fill(128);
+            if (computeRMSLevel(silence) !== 0) console.warn('RMS test failed: silence');
+            const loud = new Uint8Array([255, 0, 255, 0, 255, 0, 255, 0]);
+            if (!(computeRMSLevel(loud) > 0.5)) console.warn('RMS test failed: loud signal');
+        })();
+
+        // ---- App state ----
+        let audioCtx = null;
+        let analyser = null;
+        let sourceNode = null;
+        let raf = null;
+        let audioEl = null;
+        const HYSTERESIS = 0.05; // silence threshold
+        let smoothLevel = 0;
+
+        // ---- DOM refs ----
+        const orb = document.getElementById('orb');
+        const meterFill = document.getElementById('meterFill');
+        const stateType = document.getElementById('stateType');
+        const hintEl = document.getElementById('hint');
+        const micBtn = document.getElementById('micBtn');
+        const shareBtn = document.getElementById('shareBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        const fileInput = document.getElementById('fileInput');
+
+        // ---- Helpers ----
+        function ensureAudioContext() {
+            if (!audioCtx) {
+                const AC = window.AudioContext || window.webkitAudioContext;
+                if (!AC) return null;
+                audioCtx = new AC();
+            }
+            return audioCtx;
+        }
+
+        function setStateText(type, hint) {
+            stateType.textContent = type || 'idle';
+            hintEl.textContent = hint || '';
+        }
+
+        // Stop and cleanup
+        function stopAll() {
+            if (raf) cancelAnimationFrame(raf), raf = null;
+            if (sourceNode) {
+                try { sourceNode.disconnect(); } catch (e) { }
+                sourceNode = null;
+            }
+            if (analyser) {
+                try { analyser.disconnect(); } catch (e) { }
+                analyser = null;
+            }
+            if (audioEl) {
+                audioEl.pause();
+                audioEl.src = '';
+                audioEl = null;
+            }
+            setStateText('idle', 'Stopped — idle breathing');
+            // set orb to idle (reset)
+            smoothLevel = 0;
+            updateOrbVisual(0);
+        }
+
+        // Attach a MediaStream (mic or display) to audio graph
+        function attachStream(stream, type) {
+            stopAll();
+            const ctx = ensureAudioContext();
+            if (!ctx) {
+                setStateText('error', 'Web Audio API not supported in this browser');
+                return;
+            }
+
+            analyser = ctx.createAnalyser();
+            analyser.fftSize = 1024;
+            analyser.smoothingTimeConstant = 0.85;
+
+            // Some browsers might throw here if stream has no audio track — catch defensively
+            try {
+                sourceNode = ctx.createMediaStreamSource(stream);
+            } catch (e) {
+                console.warn('createMediaStreamSource failed', e);
+                setStateText('error', 'Unable to create audio source from stream');
+                return;
+            }
+            sourceNode.connect(analyser);
+
+            setStateText(type, (type === 'mic') ? 'Listening to microphone' : 'Listening to shared tab/screen');
+            startVisualLoop();
+        }
+
+        // Attach an <audio> element (file) to audio graph
+        function attachAudioElement(url) {
+            stopAll();
+            const ctx = ensureAudioContext();
+            if (!ctx) {
+                setStateText('error', 'Web Audio API not supported');
+                return;
+            }
+
+            audioEl = new Audio(url);
+            audioEl.loop = true;
+            audioEl.crossOrigin = 'anonymous';
+
+            try {
+                sourceNode = ctx.createMediaElementSource(audioEl);
+            } catch (e) {
+                // createMediaElementSource might fail if element is not allowed — fallback to connecting directly to destination
+                console.warn('createMediaElementSource failed', e);
+                setStateText('file', 'Playing file (no visualizer available)');
+                audioEl.play().catch(() => { setStateText('file', 'Playback blocked — click to play'); });
+                return;
+            }
+
+            analyser = ctx.createAnalyser();
+            analyser.fftSize = 1024;
+            analyser.smoothingTimeConstant = 0.85;
+
+            sourceNode.connect(analyser);
+            analyser.connect(ctx.destination);
+
+            setStateText('file', 'Playing file');
+            audioEl.play().catch(err => {
+                console.warn('Play blocked', err);
+                setStateText('file', 'Playback blocked — click anywhere to allow playback');
+            });
+
+            startVisualLoop();
+        }
+
+        // ---- Visual Loop & Render ----
+        function startVisualLoop() {
+            if (!analyser) return;
+            raf = requestAnimationFrame(startVisualLoop);
+
+            const data = new Uint8Array(analyser.frequencyBinCount);
+            // computeRMSLevel expects waveform data (128 = 0)
+            analyser.getByteTimeDomainData(data);
+
+            const rawLevel = computeRMSLevel(data);
+
+            // simple smoothing
+            smoothLevel += (rawLevel - smoothLevel) * 0.15;
+
+            // clean silence
+            const displayLevel = (smoothLevel < HYSTERESIS) ? 0 : smoothLevel;
+
+            updateOrbVisual(displayLevel);
+        }
+
+        function updateOrbVisual(level) {
+            // Update meter
+            if (meterFill) {
+                meterFill.style.width = Math.min(100, level * 100) + '%';
+            }
+
+            // Update Orb
+            if (orb) {
+                if (level > 0.01) {
+                    // Active state
+                    orb.classList.remove('orb-breathe');
+                    const scale = 1 + (level * 0.3); // max ~1.3
+                    const glowOpacity = 0.25 + (level * 0.75);
+                    const glowSize = 20 + (level * 60);
+
+                    orb.style.transform = `scale(${scale})`;
+                    orb.style.boxShadow = `0 8px ${glowSize}px rgba(99, 102, 241, ${glowOpacity})`;
+                } else {
+                    // Idle state fallback
+                    if (!orb.classList.contains('orb-breathe')) {
+                        orb.classList.add('orb-breathe');
+                        orb.style.transform = '';
+                        orb.style.boxShadow = '';
+                    }
+                }
+            }
+        }
+
+        // ---- Event Listeners ----
+        if (micBtn) {
+            micBtn.addEventListener('click', () => {
+                ensureAudioContext().resume().then(() => {
+                    navigator.mediaDevices.getUserMedia({ audio: true, video: false })
+                        .then(stream => attachStream(stream, 'mic'))
+                        .catch(err => {
+                            console.error(err);
+                            setStateText('error', 'Microphone access denied: ' + err.message);
+                        });
+                });
+            });
+        }
+
+        if (shareBtn) {
+            shareBtn.addEventListener('click', () => {
+                ensureAudioContext().resume().then(() => {
+                    // Note: getDisplayMedia requires video: true usually
+                    navigator.mediaDevices.getDisplayMedia({ video: true, audio: true })
+                        .then(stream => {
+                            // We only care about audio
+                            if (stream.getAudioTracks().length === 0) {
+                                setStateText('error', 'No audio track in shared stream. Did you check "Share tab audio"?');
+                                stream.getTracks().forEach(t => t.stop());
+                                return;
+                            }
+                            attachStream(stream, 'share');
+                        })
+                        .catch(err => {
+                            console.error(err);
+                            setStateText('error', 'Share denied/cancelled: ' + err.message);
+                        });
+                });
+            });
+        }
+
+        if (stopBtn) {
+            stopBtn.addEventListener('click', stopAll);
+        }
+
+        if (fileInput) {
+            fileInput.addEventListener('change', (e) => {
+                if (e.target.files && e.target.files[0]) {
+                    ensureAudioContext().resume().then(() => {
+                        const url = URL.createObjectURL(e.target.files[0]);
+                        attachAudioElement(url);
+                    });
+                }
+            });
+            // Stop logic if clicked again not handled, but file selection triggers change
+        }
+
+    </script>
+</body>
+
+</html>

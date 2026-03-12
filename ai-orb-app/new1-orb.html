@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fusion Core UI</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #05070a;
+            /* Deep space dark blue/grey */
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            font-family: 'Segoe UI', sans-serif;
+        }
+
+        canvas {
+            box-shadow: 0 0 50px rgba(0, 100, 255, 0.1);
+        }
+    </style>
+</head>
+
+<body>
+
+    <canvas id="reactor"></canvas>
+
+    <script>
+        /**
+         * FAANG-Level UI Component: Procedural Arc Reactor
+         * * Technical Breakdown:
+         * 1. Rendering Context: HTML5 Canvas 2D.
+         * 2. Blending: extensively uses 'lighter' (additive) blending to simulate light physics.
+         * 3. Architecture: 
+         * - Stator (The outer mechanical ring)
+         * - Plasma (The swirling blue gas)
+         * - Core (The central white hot energy)
+         * - Containment (The visual boundaries)
+         */
+
+        const canvas = document.getElementById('reactor');
+        const ctx = canvas.getContext('2d');
+
+        let width, height, centerX, centerY;
+        let particles = [];
+        let lightningBolts = [];
+
+        // Configuration for easy tuning
+        const CONFIG = {
+            ringRadius: 200,
+            coreColor: 'rgba(200, 240, 255, 1)',
+            plasmaColor: 'rgba(0, 100, 255, 0.6)',
+            accentColor: 'rgba(100, 50, 255, 0.4)', // Purple tint seen in video
+            particleCount: 150,
+            rotationSpeed: 0.02
+        };
+
+        // Resize handler to ensure crisp rendering on high-DPI displays
+        function resize() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            canvas.width = width;
+            canvas.height = height;
+            centerX = width / 2;
+            centerY = height / 2;
+        }
+
+        // ---------------------------------------------------------
+        // COMPONENT 1: The Plasma Particles (The swirling blue gas)
+        // ---------------------------------------------------------
+        class Particle {
+            constructor() {
+                this.reset();
+            }
+
+            reset() {
+                // Spawn randomly within the circle
+                const angle = Math.random() * Math.PI * 2;
+                const radius = Math.random() * (CONFIG.ringRadius * 0.8);
+
+                this.x = centerX + Math.cos(angle) * radius;
+                this.y = centerY + Math.sin(angle) * radius;
+                this.angle = angle;
+                this.radius = radius;
+
+                // Random speed for turbulence
+                this.speed = 0.02 + Math.random() * 0.03;
+                this.size = Math.random() * 3 + 1;
+                this.life = Math.random(); // 0 to 1
+                this.decay = 0.005 + Math.random() * 0.01;
+            }
+
+            update() {
+                // Rotate around center
+                this.angle += this.speed;
+                this.x = centerX + Math.cos(this.angle) * this.radius;
+                this.y = centerY + Math.sin(this.angle) * this.radius;
+
+                // Slight radial noise (jitter in and out)
+                this.radius += Math.sin(Date.now() * 0.01 + this.angle) * 0.5;
+
+                // Life cycle
+                this.life -= this.decay;
+                if (this.life <= 0) {
+                    this.reset();
+                }
+            }
+
+            draw(ctx) {
+                ctx.beginPath();
+                // Use a radial gradient for soft particle look
+                const g = ctx.createRadialGradient(this.x, this.y, 0, this.x, this.y, this.size * 2);
+
+                // Alpha based on life
+                const alpha = this.life * 0.5;
+
+                // Mix blue and purple
+                if (Math.random() > 0.7) {
+                    g.addColorStop(0, `rgba(100, 100, 255, ${alpha})`); // Electric Blue
+                } else {
+                    g.addColorStop(0, `rgba(50, 0, 200, ${alpha})`);   // Deep Purple
+                }
+                g.addColorStop(1, 'rgba(0,0,0,0)');
+
+                ctx.fillStyle = g;
+                ctx.globalCompositeOperation = 'lighter'; // Additive blending for glow
+                ctx.arc(this.x, this.y, this.size * 4, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        // ---------------------------------------------------------
+        // COMPONENT 2: The Stator Ring (The mechanical ticks)
+        // ---------------------------------------------------------
+        function drawStatorRing(time) {
+            ctx.globalCompositeOperation = 'source-over'; // Standard drawing
+            ctx.lineWidth = 2;
+            const outerRadius = CONFIG.ringRadius;
+            const innerRadius = CONFIG.ringRadius - 20;
+
+            // Draw main circle boundary
+            ctx.beginPath();
+            ctx.strokeStyle = '#1a2b4d'; // Dark metallic blue
+            ctx.arc(centerX, centerY, outerRadius, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // Draw the ticks
+            const totalTicks = 80;
+            for (let i = 0; i < totalTicks; i++) {
+                const angle = (i / totalTicks) * Math.PI * 2;
+
+                // Create differentiation between major and minor ticks
+                const isMajor = i % 5 === 0;
+                const tickLen = isMajor ? 15 : 5;
+                const tickColor = isMajor ? 'rgba(100, 200, 255, 0.8)' : 'rgba(50, 100, 150, 0.3)';
+
+                const x1 = centerX + Math.cos(angle) * outerRadius;
+                const y1 = centerY + Math.sin(angle) * outerRadius;
+
+                const x2 = centerX + Math.cos(angle) * (outerRadius - tickLen);
+                const y2 = centerY + Math.sin(angle) * (outerRadius - tickLen);
+
+                ctx.beginPath();
+                ctx.strokeStyle = tickColor;
+                ctx.lineWidth = isMajor ? 2 : 1;
+                ctx.moveTo(x1, y1);
+                ctx.lineTo(x2, y2);
+                ctx.stroke();
+            }
+        }
+
+        // ---------------------------------------------------------
+        // COMPONENT 3: Electric Arcs (The random lightning)
+        // ---------------------------------------------------------
+        function drawLightning() {
+            // Occasionally draw a jagged line from center to edge
+            if (Math.random() > 0.85) {
+                ctx.globalCompositeOperation = 'lighter';
+                ctx.beginPath();
+                ctx.strokeStyle = 'rgba(200, 240, 255, 0.6)';
+                ctx.lineWidth = 1.5;
+
+                let lx = centerX;
+                let ly = centerY;
+                ctx.moveTo(lx, ly);
+
+                const targetAngle = Math.random() * Math.PI * 2;
+                const steps = 10;
+                const stepSize = CONFIG.ringRadius / steps;
+
+                for (let i = 0; i < steps; i++) {
+                    // Add randomness to the path
+                    const jitter = (Math.random() - 0.5) * 20;
+                    const currentDist = (i + 1) * stepSize;
+
+                    lx = centerX + Math.cos(targetAngle) * currentDist + jitter;
+                    ly = centerY + Math.sin(targetAngle) * currentDist + jitter;
+
+                    ctx.lineTo(lx, ly);
+                }
+                ctx.stroke();
+            }
+        }
+
+        // ---------------------------------------------------------
+        // COMPONENT 4: The Core (Central glowing orb)
+        // ---------------------------------------------------------
+        function drawCore(time) {
+            ctx.globalCompositeOperation = 'lighter';
+
+            // Pulsing size
+            const pulse = Math.sin(time * 0.005) * 5;
+            const radius = 20 + pulse;
+
+            // Inner white hot core
+            const gradient = ctx.createRadialGradient(centerX, centerY, 0, centerX, centerY, radius * 3);
+            gradient.addColorStop(0, '#FFFFFF');
+            gradient.addColorStop(0.1, '#e0f7fa');
+            gradient.addColorStop(0.4, 'rgba(0, 150, 255, 0.4)');
+            gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
+
+            ctx.fillStyle = gradient;
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, radius * 4, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Core Beams (The "star" shape inside)
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
+            ctx.lineWidth = 2;
+            for (let i = 0; i < 6; i++) {
+                const angle = (time * 0.001) + (i * (Math.PI / 3));
+                ctx.beginPath();
+                ctx.moveTo(centerX, centerY);
+                ctx.lineTo(centerX + Math.cos(angle) * 40, centerY + Math.sin(angle) * 40);
+                ctx.stroke();
+            }
+        }
+
+        // ---------------------------------------------------------
+        // Main Animation Loop
+        // ---------------------------------------------------------
+        function init() {
+            resize();
+            window.addEventListener('resize', resize);
+
+            // Initialize particle pool
+            for (let i = 0; i < CONFIG.particleCount; i++) {
+                particles.push(new Particle());
+            }
+
+            animate();
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            // Fade out previous frame (creates trails)
+            ctx.globalCompositeOperation = 'source-over';
+            ctx.fillStyle = 'rgba(5, 7, 10, 0.3)'; // Low opacity to create trail effect
+            ctx.fillRect(0, 0, width, height);
+
+            const time = Date.now();
+
+            // 1. Draw the Particles (Plasma)
+            particles.forEach(p => {
+                p.update();
+                p.draw(ctx);
+            });
+
+            // 2. Draw Lightning
+            drawLightning();
+
+            // 3. Draw The Core
+            drawCore(time);
+
+            // 4. Draw the Outer Ring (Stator)
+            // We draw this last or with specific blending to keep it sharp
+            drawStatorRing(time);
+
+            // 5. Global Vignette for depth (Optional polish)
+            ctx.globalCompositeOperation = 'multiply';
+            const grad = ctx.createRadialGradient(centerX, centerY, CONFIG.ringRadius, centerX, centerY, width / 1.5);
+            grad.addColorStop(0, 'rgba(0,0,0,0)');
+            grad.addColorStop(1, 'rgba(0,0,0,0.8)');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, width, height);
+        }
+
+        // Start the engine
+        init();
+
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,670 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>AI Orb — Updated Visual (Frontend only)</title>
+
+    <style>
+        :root {
+            --bg-1: #071029;
+            --bg-2: #07112a;
+            --card-bg-start: rgba(255, 255, 255, 0.02);
+            --card-bg-end: rgba(255, 255, 255, 0.01);
+            --text-quiet: #cbdaf7;
+            --accent-deep: #0b57d0;
+            /* fallback accent if needed */
+        }
+
+        /* Page */
+        html,
+        body {
+            height: 100%;
+            margin: 0;
+            font-family: Inter, system-ui, -apple-system, Roboto, "Segoe UI", Arial;
+            background: linear-gradient(180deg, var(--bg-1), var(--bg-2) 60%);
+            color: #e7f0ff
+        }
+
+        .wrap {
+            min-height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 28px;
+            box-sizing: border-box
+        }
+
+        .card {
+            width: 960px;
+            max-width: 100%;
+            background: linear-gradient(180deg, var(--card-bg-start), var(--card-bg-end));
+            border-radius: 16px;
+            padding: 22px;
+            box-shadow: 0 8px 40px rgba(2, 6, 23, 0.6)
+        }
+
+        .topbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px
+        }
+
+        .title {
+            font-size: 18px;
+            font-weight: 700
+        }
+
+        .subtitle {
+            font-size: 13px;
+            color: var(--text-quiet)
+        }
+
+        .row {
+            display: flex;
+            gap: 18px;
+            align-items: flex-start
+        }
+
+        .left {
+            width: 360px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px
+        }
+
+        /* Orb area redesigned to match GIF/FIGMA look */
+        .orb-wrap {
+            width: 320px;
+            height: 320px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative
+        }
+
+        /* halo behind orb */
+        .halo {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            width: 380px;
+            height: 380px;
+            border-radius: 50%;
+            pointer-events: none;
+            background: radial-gradient(circle at 35% 30%, rgba(8, 50, 110, 0.26), rgba(24, 29, 44, 0.09) 28%, transparent 50%);
+            filter: blur(22px);
+        }
+
+        /* the element JS transforms. Keep id="orb" so JS remains unchanged */
+        #orb {
+            width: 280px;
+            height: 280px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            overflow: visible;
+            transform: translate3d(0, 0, 0);
+            transition: box-shadow 140ms linear, transform 120ms linear;
+            will-change: transform, box-shadow;
+            /* fallback background if gif unavailable */
+            background: radial-gradient(circle at 30% 28%, rgba(6, 10, 18, 0.98), rgba(6, 8, 12, 0.95));
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
+        }
+
+        /* thick dark rim - created as overlaying ring via pseudo element */
+        #orb::before {
+            content: "";
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            pointer-events: none;
+            box-shadow: inset 0 0 0 14px rgba(8, 10, 12, 0.88);
+            /* thick dark stroke */
+            mask: radial-gradient(circle at 50% 50%, transparent 62%, black 63%);
+            /* subtle inner cut */
+        }
+
+        /* scalloped edge hint: subtle radial texture around inside rim */
+        #orb::after {
+            content: "";
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            background-image: conic-gradient(from 180deg at 50% 50%, rgba(255, 255, 255, 0.02) 0deg, transparent 8deg);
+            opacity: 0.06;
+            mix-blend-mode: overlay;
+            pointer-events: none;
+            filter: blur(1px) contrast(1);
+        }
+
+        /* nebula background (uses provided GIF as background). It will sit behind the avatar image and be visible as circular backdrop */
+        .orb-nebula {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            width: 86%;
+            height: 86%;
+            border-radius: 50%;
+            overflow: hidden;
+            pointer-events: none;
+            z-index: 6;
+            background-size: cover;
+            background-position: center;
+            mix-blend-mode: screen;
+            filter: contrast(1.02) saturate(1.05) brightness(0.9);
+            opacity: 0.9;
+            box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.75);
+        }
+
+        /* central avatar clipped circularly on top of nebula */
+        .orb-avatar {
+            position: relative;
+            z-index: 12;
+            width: 64%;
+            height: 64%;
+            border-radius: 50%;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6), inset 0 1px 8px rgba(255, 255, 255, 0.02);
+            background: transparent;
+        }
+
+        .orb-avatar img {
+            width: 110%;
+            height: 110%;
+            object-fit: cover;
+            transform: translateY(4%);
+            display: block;
+            /* slight inner soft edge to match GIF */
+            filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.45));
+        }
+
+        /* accent small sparkle/dot */
+        .accent-dot {
+            position: absolute;
+            right: 18%;
+            top: 20%;
+            z-index: 14;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 30% 30%, #fff, rgba(255, 255, 255, 0.9) 30%, rgba(124, 58, 237, 0.9) 70%);
+            box-shadow: 0 4px 14px rgba(124, 58, 237, 0.45);
+            opacity: 0.95;
+            transform: translate3d(0, 0, 0);
+            transition: transform 160ms cubic-bezier(.2, .9, .3, 1), opacity 160ms;
+            pointer-events: none;
+        }
+
+        /* breathing animation (keeps as before but small amplitude) */
+        @keyframes idle-breathe {
+            0% {
+                transform: scale(0.99)
+            }
+
+            50% {
+                transform: scale(1.01)
+            }
+
+            100% {
+                transform: scale(0.99)
+            }
+        }
+
+        .orb-breathe {
+            animation: idle-breathe 3.4s ease-in-out infinite;
+        }
+
+        /* controls/UX */
+        .right {
+            flex: 1
+        }
+
+        .panel {
+            background: rgba(255, 255, 255, 0.015);
+            padding: 12px;
+            border-radius: 10px
+        }
+
+        .controls-row {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap
+        }
+
+        .btn {
+            padding: 10px 14px;
+            border-radius: 8px;
+            border: 0;
+            cursor: pointer;
+            font-weight: 600
+        }
+
+        .btn-primary {
+            background: linear-gradient(90deg, #6366f1, #7c3aea);
+            color: white
+        }
+
+        .btn-muted {
+            background: rgba(255, 255, 255, 0.04);
+            color: #dfe8ff
+        }
+
+        .small {
+            font-size: 13px;
+            color: var(--text-quiet)
+        }
+
+        .meter {
+            height: 10px;
+            background: rgba(255, 255, 255, 0.06);
+            border-radius: 999px;
+            overflow: hidden
+        }
+
+        .meter-fill {
+            height: 100%;
+            width: 5%;
+            background: linear-gradient(90deg, #6366f1, #7c3aea);
+            transition: width 110ms linear
+        }
+
+        .hint {
+            font-size: 13px;
+            color: #b6c9ff;
+            margin-top: 8px
+        }
+
+        .note {
+            font-size: 12px;
+            color: #9fb6ff;
+            margin-top: 8px
+        }
+
+        /* responsive tweaks */
+        @media (max-width:880px) {
+            .card {
+                padding: 18px
+            }
+
+            .left {
+                width: 300px
+            }
+
+            .orb-wrap {
+                width: 260px;
+                height: 260px
+            }
+
+            #orb {
+                width: 240px;
+                height: 240px
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="wrap">
+        <div class="card" role="region" aria-label="AI Orb audio demo">
+            <div class="topbar">
+                <div>
+                    <div class="title">AI Orb — Visual update</div>
+                    <div class="subtitle">Design-only update — motion & audio logic unchanged</div>
+                </div>
+                <div class="small">Standalone demo</div>
+            </div>
+
+            <div class="row">
+                <div class="left">
+                    <div class="orb-wrap">
+                        <div class="halo" aria-hidden="true"></div>
+
+                        <!-- orb is the element the JS transforms. Keep id="orb" so existing JS works unchanged -->
+                        <div id="orb" class="orb orb-breathe" role="img" aria-label="Audio reactive orb">
+
+                            <!-- nebula/backdrop: use the provided GIF as nebula background (keeps animation) -->
+                            <div class="orb-nebula" id="orbNebula" style="background-image: url('/assets/orb.gif');">
+                            </div>
+
+                            <!-- avatar sits on top (centered, circular) -->
+                            <div class="orb-avatar" aria-hidden="false">
+                                <img id="orbAvatar" alt="agent avatar" src="/assets/orb.gif" />
+                            </div>
+
+                            <div class="accent-dot" aria-hidden="true"></div>
+                        </div><!-- /orb -->
+                    </div>
+
+                    <div style="width:260px;text-align:center;margin-top:6px">
+                        <div id="state" class="small">State: <strong id="stateType">idle</strong></div>
+                        <div id="hint" class="hint">Idle — enable mic, share tab, or load a file</div>
+                    </div>
+                </div>
+
+                <div class="right">
+                    <div class="panel">
+                        <div class="controls">
+                            <div class="controls-row">
+                                <button id="micBtn" class="btn btn-primary">Enable Microphone</button>
+                                <button id="shareBtn" class="btn btn-muted">Share tab / screen (system audio)</button>
+                                <label class="btn btn-muted"
+                                    style="display:inline-flex;align-items:center;gap:8px;cursor:pointer">
+                                    <input id="fileInput" class="file-input" type="file" accept="audio/*,video/*"
+                                        style="display:none">
+                                    Load audio/video file
+                                </label>
+                                <button id="stopBtn" class="btn btn-muted">Stop</button>
+                            </div>
+
+                            <div style="margin-top:10px">
+                                <div class="small" style="margin-bottom:6px">Live level</div>
+                                <div class="meter">
+                                    <div id="meterFill" class="meter-fill"></div>
+                                </div>
+                                <div class="note">If playback is blocked by the browser, click anywhere on the page to
+                                    allow audio (user gesture).</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="margin-top:12px" class="small">
+                        <strong>How it works</strong>
+                        <ul>
+                            <li>Web Audio API computes a smoothed RMS level from waveform data.</li>
+                            <li>Level controls orb scale, glow and subtle float — unchanged from your working logic.
+                            </li>
+                            <li>Design updated: thick dark rim, nebula backdrop and centered avatar (matches GIF).</li>
+                        </ul>
+                        <div class="small" style="margin-top:8px;color:#93b3ff">Reminder: getUserMedia / getDisplayMedia
+                            require HTTPS (or localhost).</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /*
+          JS logic preserved from your working demo.
+          Only visuals changed above. Do not modify functionality if you want to keep behavior unchanged.
+        */
+
+        // ---- Pure helper (testable) ----
+        function computeRMSLevel(byteArray) {
+            if (!byteArray || !byteArray.length) return 0;
+            let sum = 0;
+            for (let i = 0; i < byteArray.length; i++) {
+                const v = (byteArray[i] - 128) / 128; // -1..1
+                sum += v * v;
+            }
+            const rms = Math.sqrt(sum / byteArray.length);
+            return Math.min(1, rms * 2.5);
+        }
+
+        // ---- App state ----
+        let audioCtx = null;
+        let analyser = null;
+        let sourceNode = null;
+        let raf = null;
+        let audioEl = null;
+        const HYSTERESIS = 0.05; // silence threshold
+        let smoothLevel = 0;
+
+        // ---- DOM refs ----
+        const orb = document.getElementById('orb');
+        const meterFill = document.getElementById('meterFill');
+        const stateType = document.getElementById('stateType');
+        const hintEl = document.getElementById('hint');
+        const micBtn = document.getElementById('micBtn');
+        const shareBtn = document.getElementById('shareBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        const fileInput = document.getElementById('fileInput');
+
+        // Ensure AudioContext exists
+        function ensureAudioContext() {
+            if (!audioCtx) {
+                const AC = window.AudioContext || window.webkitAudioContext;
+                if (!AC) return null;
+                audioCtx = new AC();
+            }
+            return audioCtx;
+        }
+
+        function setStateText(type, hint) {
+            stateType.textContent = type || 'idle';
+            hintEl.textContent = hint || '';
+        }
+
+        // Stop and cleanup
+        function stopAll() {
+            if (raf) cancelAnimationFrame(raf), raf = null;
+            if (sourceNode) {
+                try { sourceNode.disconnect(); } catch (e) { }
+                sourceNode = null;
+            }
+            if (analyser) {
+                try { analyser.disconnect(); } catch (e) { }
+                analyser = null;
+            }
+            if (audioEl) {
+                audioEl.pause();
+                audioEl.src = '';
+                audioEl = null;
+            }
+            setStateText('idle', 'Stopped — idle breathing');
+            // reset level and visuals
+            smoothLevel = 0;
+            updateOrbVisual(0);
+        }
+
+        // Attach a MediaStream (mic or display) to audio graph
+        function attachStream(stream, type) {
+            stopAll();
+            const ctx = ensureAudioContext();
+            if (!ctx) {
+                setStateText('error', 'Web Audio API not supported in this browser');
+                return;
+            }
+
+            analyser = ctx.createAnalyser();
+            analyser.fftSize = 1024;
+            analyser.smoothingTimeConstant = 0.85;
+
+            try {
+                sourceNode = ctx.createMediaStreamSource(stream);
+            } catch (e) {
+                console.warn('createMediaStreamSource failed', e);
+                setStateText('error', 'Unable to create audio source from stream');
+                return;
+            }
+            sourceNode.connect(analyser);
+
+            setStateText(type, (type === 'mic') ? 'Listening to microphone' : 'Listening to shared tab/screen');
+            startVisualLoop();
+        }
+
+        // Attach an <audio> element (file) to audio graph
+        function attachAudioElement(url) {
+            stopAll();
+            const ctx = ensureAudioContext();
+            if (!ctx) {
+                setStateText('error', 'Web Audio API not supported');
+                return;
+            }
+
+            audioEl = new Audio(url);
+            audioEl.loop = true;
+            audioEl.crossOrigin = 'anonymous';
+
+            try {
+                sourceNode = ctx.createMediaElementSource(audioEl);
+            } catch (e) {
+                console.warn('createMediaElementSource failed', e);
+                setStateText('file', 'Playing file (no visualizer available)');
+                audioEl.play().catch(() => { setStateText('file', 'Playback blocked — click to play'); });
+                return;
+            }
+
+            analyser = ctx.createAnalyser();
+            analyser.fftSize = 1024;
+            analyser.smoothingTimeConstant = 0.85;
+
+            sourceNode.connect(analyser);
+            analyser.connect(ctx.destination);
+
+            setStateText('file', 'Playing file');
+            audioEl.play().catch(err => {
+                console.warn('Play blocked', err);
+                setStateText('file', 'Playback blocked — click anywhere to allow playback');
+            });
+
+            startVisualLoop();
+        }
+
+        // ---- Visual Loop & Render ----
+        function startVisualLoop() {
+            if (!analyser) return;
+            raf = requestAnimationFrame(startVisualLoop);
+
+            const data = new Uint8Array(analyser.frequencyBinCount);
+            // computeRMSLevel expects waveform data (128 = 0)
+            analyser.getByteTimeDomainData(data);
+
+            const rawLevel = computeRMSLevel(data);
+
+            // simple smoothing
+            smoothLevel += (rawLevel - smoothLevel) * 0.15;
+
+            // clean silence
+            const displayLevel = (smoothLevel < HYSTERESIS) ? 0 : smoothLevel;
+
+            updateOrbVisual(displayLevel);
+        }
+
+        function updateOrbVisual(level) {
+            // Update meter
+            if (meterFill) {
+                meterFill.style.width = Math.min(100, level * 100) + '%';
+            }
+
+            if (!orb) return;
+
+            // Movement mapping preserved: scale + floating translation
+            const minScale = 0.96;
+            const maxScale = 1.18;
+            const scale = minScale + (maxScale - minScale) * Math.min(1, level * 1.6);
+
+            const time = performance.now() / 1000;
+            const floatX = Math.sin(time * 0.9) * 8 * (0.25 + level);
+            const floatY = Math.cos(time * 0.7) * 10 * (0.2 + level);
+
+            orb.style.transform = `translate3d(${floatX.toFixed(2)}px, ${floatY.toFixed(2)}px, 0) scale(${scale.toFixed(3)})`;
+
+            // compute glow sizes and opacities to feed visual appearance
+            const glowLarge = 12 + (level * 44);
+            const glowAccent = 0.12 + (level * 0.38);
+
+            orb.style.boxShadow = `0 18px ${Math.round(glowLarge)}px rgba(0,0,0,0.6), 0 2px ${Math.round(glowLarge / 8)}px rgba(124,58,237,${glowAccent})`;
+
+            // accent-dot movement (subtle)
+            const dot = orb.querySelector('.accent-dot');
+            if (dot) {
+                if (level > 0.02) {
+                    dot.style.transform = `translate3d(${(level * 6).toFixed(1)}px, ${(-level * 3).toFixed(1)}px, 0) scale(${1 + level * 0.08})`;
+                    dot.style.opacity = 1;
+                } else {
+                    dot.style.transform = 'translate3d(0,0,0) scale(1)';
+                    dot.style.opacity = 0.95;
+                }
+            }
+
+            // breath toggle: small amplitude breathing when idle
+            if (level === 0) orb.classList.add('orb-breathe'); else orb.classList.remove('orb-breathe');
+        }
+
+        // ---- Event Listeners ----
+        if (micBtn) {
+            micBtn.addEventListener('click', () => {
+                const ctx = ensureAudioContext();
+                if (!ctx) { setStateText('error', 'getUserMedia not supported'); return; }
+                ctx.resume().then(() => {
+                    navigator.mediaDevices.getUserMedia({ audio: true, video: false })
+                        .then(stream => attachStream(stream, 'mic'))
+                        .catch(err => {
+                            console.error(err);
+                            setStateText('error', 'Microphone access denied: ' + (err && err.message ? err.message : err));
+                        });
+                });
+            });
+        }
+
+        if (shareBtn) {
+            shareBtn.addEventListener('click', () => {
+                const ctx = ensureAudioContext();
+                if (!ctx) { setStateText('error', 'getDisplayMedia not supported'); return; }
+                ctx.resume().then(() => {
+                    navigator.mediaDevices.getDisplayMedia({ video: true, audio: true })
+                        .then(stream => {
+                            if (stream.getAudioTracks().length === 0) {
+                                setStateText('error', 'No audio track in shared stream. Did you check "Share tab audio"?');
+                                stream.getTracks().forEach(t => t.stop());
+                                return;
+                            }
+                            attachStream(stream, 'share');
+                        })
+                        .catch(err => {
+                            console.error(err);
+                            setStateText('error', 'Share denied/cancelled: ' + (err && err.message ? err.message : err));
+                        });
+                });
+            });
+        }
+
+        if (stopBtn) {
+            stopBtn.addEventListener('click', stopAll);
+        }
+
+        if (fileInput) {
+            fileInput.addEventListener('change', (e) => {
+                if (e.target.files && e.target.files[0]) {
+                    ensureAudioContext().resume().then(() => {
+                        const url = URL.createObjectURL(e.target.files[0]);
+                        attachAudioElement(url);
+                    });
+                }
+            });
+        }
+
+        // resume audio context on first user gesture if needed
+        document.addEventListener('click', async () => {
+            if (audioCtx && audioCtx.state === 'suspended') {
+                try { await audioCtx.resume(); setStateText(stateType.textContent, 'Audio context resumed'); } catch (e) { console.warn('resume failed', e); }
+            }
+        });
+
+        // init UI state
+        setStateText('idle', 'Idle — enable mic, share tab, or load a file');
+        updateOrbVisual(0);
+    </script>
+</body>
+
+</html>

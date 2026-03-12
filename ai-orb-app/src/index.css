@@ -1,0 +1,21 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+    background-color: #000;
+    color: white;
+    margin: 0;
+    overflow: hidden;
+    /* Prevent scrollbars */
+}
+
+@layer utilities {
+    .bg-radial-gradient {
+        background: radial-gradient(circle at center, var(--tw-gradient-from) 0%, var(--tw-gradient-to) 100%);
+    }
+
+    .bg-radial-gradient-overlay {
+        background: radial-gradient(circle at center, transparent 30%, rgba(0, 0, 0, 0.8) 100%);
+    }
+}
