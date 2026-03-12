@@ -232,6 +232,32 @@
             pointer-events: none;
             animation: ring-pulse 2.8s ease-in-out infinite;
         }
+
+        .orb {
+    position: relative;
+    overflow: visible;
+    border: 1px solid rgba(255,255,255,0.04);
+    background: radial-gradient(circle at 35% 30%, var(--orb-outer-1), var(--orb-outer-2) 60%, rgba(0,0,0,0.05) 90%);
+    transition: transform 120ms linear, box-shadow 160ms linear, border-color 200ms linear;
+}
+
+.orb::before{
+    content: "";
+    position: absolute;
+    inset: -16px;
+    border-radius: 50%;
+    pointer-events: none;
+    box-shadow: 0 0 40px rgba(0, 224, 255, 0.12), 0 0 80px rgba(124,58,237,0.06);
+    transition: box-shadow 160ms linear;
+}
+
+.orb::after{
+    /* keep your glass highlight but make it smaller and brighter */
+    width: 50%;
+    height: 50%;
+    background: linear-gradient(135deg, rgba(255,255,255,0.18), rgba(255,255,255,0.04));
+    backdrop-filter: blur(6px);
+}
     </style>
 </head>
 
